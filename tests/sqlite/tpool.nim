@@ -1,4 +1,4 @@
-import std/[unittest, os, strutils]
+import std/[unittest, os, strutils, options]
 
 import norm/[sqlite, pool]
 
@@ -72,6 +72,26 @@ suite "Connection pool":
       ]
 
     close pool
+
+  test """
+    Given a pooled connection
+    When its body leaves a transaction open and raises
+    Then the next borrower gets a clean connection and the insert is gone
+  """:
+    var pool = newPool[DbConn](1)
+
+    try:
+      expect ValueError:
+        withDb(pool):
+          db.exec(sql"CREATE TABLE pool_transaction_test (value INTEGER)")
+          db.exec(sql"BEGIN")
+          db.exec(sql"INSERT INTO pool_transaction_test VALUES (1)")
+          raise newException(ValueError, "body failed")
+
+      withDb(pool):
+        check db.getValue(int64, sql"SELECT COUNT(*) FROM pool_transaction_test") == some(0'i64)
+    finally:
+      close pool
 
   test "Concurrent pool connections":
     var

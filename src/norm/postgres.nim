@@ -9,6 +9,7 @@ else:
   export macros
 
 import lowdb/postgres
+import lowdb/wrappers/libpq
 export postgres
 
 import private/postgres/[dbtypes, rowutils, llexec]
@@ -26,6 +27,10 @@ type
     Do not raise manually, use `rollback`_ proc.
     ]##
   NotFoundError* = object of KeyError
+
+proc transactionOpen*(dbConn: DbConn): bool =
+  ## Whether PostgreSQL has an explicit transaction open on this connection.
+  pqtransactionStatus(dbConn) != PQTRANS_IDLE
 
 
 const
