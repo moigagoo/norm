@@ -43,6 +43,24 @@ suite "Transactions":
     let rows = dbConn.getAllRows(sql"SELECT price, id FROM Toy")
     check rows.len == 0
 
+  test "Transaction, rollback on defect":
+    var caughtDefect = false
+
+    try:
+      dbConn.transaction:
+        discard newToy().dup(dbConn.insert)
+        raise newException(IndexDefect, "Something went wrong")
+    except IndexDefect:
+      caughtDefect = true
+
+    check caughtDefect
+
+    let rows = dbConn.getAllRows(sql"SELECT price, id FROM Toy")
+    check rows.len == 0
+
+    dbConn.exec(sql"BEGIN")
+    dbConn.exec(sql"ROLLBACK")
+
   test "Transaction, manual rollback":
     expect RollbackError:
       dbConn.transaction:
