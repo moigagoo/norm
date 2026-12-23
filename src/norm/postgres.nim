@@ -9,6 +9,7 @@ else:
   export macros
 
 import lowdb/postgres
+import lowdb/wrappers/libpq
 export postgres
 
 import private/postgres/[dbtypes, rowutils, llexec]
@@ -26,6 +27,10 @@ type
     Do not raise manually, use `rollback`_ proc.
     ]##
   NotFoundError* = object of KeyError
+
+proc transactionOpen*(dbConn: DbConn): bool =
+  ## Whether PostgreSQL has an explicit transaction open on this connection.
+  pqtransactionStatus(dbConn) != PQTRANS_IDLE
 
 
 const
@@ -512,7 +517,7 @@ proc rollback* {.raises: RollbackError.} =
 template transaction*(dbConn; body: untyped): untyped =
   ##[ Wrap code in DB transaction.
 
-  If an exception is raised, the transaction is rollbacked.
+  If an exception, including a `Defect`_, is raised, the transaction is rollbacked.
 
   To rollback manually, call `rollback`_.
   ]##
@@ -531,7 +536,7 @@ template transaction*(dbConn; body: untyped): untyped =
     log(commitQry)
     dbConn.exec(sql commitQry)
 
-  except CatchableError:
+  except Exception:
     log(rollbackQry)
     dbConn.exec(sql rollbackQry)
 

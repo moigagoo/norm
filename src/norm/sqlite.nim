@@ -30,6 +30,31 @@ type
 
 const dbHostEnv* = "DB_HOST"
 
+# Neither db_connector/sqlite3 nor lowdb binds sqlite3_get_autocommit yet; the
+# library names follow lowdb/wrappers/sqlite3.
+when defined(staticSqlite):
+  proc sqlite3_get_autocommit(db: DbConn): cint {.cdecl,
+    importc: "sqlite3_get_autocommit".}
+else:
+  when defined(windows):
+    when defined(nimOldDlls):
+      const sqliteLib = "sqlite3.dll"
+    elif defined(cpu64):
+      const sqliteLib = "sqlite3_64.dll"
+    else:
+      const sqliteLib = "sqlite3_32.dll"
+  elif defined(macosx):
+    const sqliteLib = "libsqlite3(|.0).dylib"
+  else:
+    const sqliteLib = "libsqlite3.so(|.0)"
+
+  proc sqlite3_get_autocommit(db: DbConn): cint {.cdecl, dynlib: sqliteLib,
+    importc: "sqlite3_get_autocommit".}
+
+proc transactionOpen*(dbConn: DbConn): bool =
+  ## Whether SQLite has an explicit transaction open on this connection.
+  sqlite3_get_autocommit(dbConn) == 0
+
 
 # Sugar to get DB config from environment variables
 
@@ -466,7 +491,7 @@ proc rollback* {.raises: RollbackError.} =
 template transaction*(dbConn; body: untyped): untyped =
   ##[ Wrap code in DB transaction.
 
-  If an exception is raised, the transaction is rollbacked.
+  If an exception, including a `Defect`_, is raised, the transaction is rollbacked.
 
   To rollback manually, call `rollback`_.
   ]##
@@ -485,7 +510,7 @@ template transaction*(dbConn; body: untyped): untyped =
     log(commitQry)
     dbConn.exec(sql commitQry)
 
-  except CatchableError:
+  except Exception:
     log(rollbackQry)
     dbConn.exec(sql rollbackQry)
 

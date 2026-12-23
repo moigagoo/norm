@@ -115,5 +115,15 @@ template withDb*(pool: var Pool, body: untyped): untyped =
       body
 
     finally:
+      # Do not hand a connection that is still inside a transaction to the
+      # next borrower. If the rollback fails, the connection is closed instead
+      # of being returned, and the rollback error propagates.
+      if db.transactionOpen:
+        try:
+          db.exec(sql"ROLLBACK")
+        except Exception:
+          close db
+          raise
+
       pool.add(db)
 

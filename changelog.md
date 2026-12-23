@@ -8,6 +8,12 @@
 -   [d]—docs improvement
 
 
+## Unreleased
+
+-   [f] Pooled connections roll back open transactions before they are returned to the pool.
+-   [f] `transaction` rolls back when the body raises a `Defect` too, not only a `CatchableError`; before, the connection was left inside an open transaction.
+
+
 ## 2.8.7 (March 19, 2025)
 
 -   [f] SQLite backend doesn't require PostgreSQL driver any more (see [#210](https://github.com/moigagoo/norm/issues/210#issuecomment-2736342304)).
